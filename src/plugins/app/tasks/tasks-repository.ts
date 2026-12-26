@@ -30,10 +30,7 @@ function createRepository (fastify: FastifyInstance) {
     async paginate (q: TaskQuery) {
       const offset = (q.page - 1) * q.limit
 
-      const query = fastify
-        .knex<Task & { total: number }>('tasks')
-        .select('*')
-        .select(fastify.knex.raw('count(*) OVER() as total'))
+      const query = fastify.knex<Task>('tasks')
 
       if (q.author_id !== undefined) {
         query.where({ author_id: q.author_id })
@@ -47,7 +44,10 @@ function createRepository (fastify: FastifyInstance) {
         query.where({ status: q.status })
       }
 
-      const tasks = await query
+      const [{ total }] = await query.clone().count<{ total: number | string }>({ total: '*' })
+
+      const tasks = await query.clone()
+        .select('*')
         .limit(q.limit)
         .offset(offset)
         // created_at only stores whole seconds, so tasks created in the same
@@ -59,7 +59,7 @@ function createRepository (fastify: FastifyInstance) {
 
       return {
         tasks,
-        total: tasks.length > 0 ? Number(tasks[0].total) : 0
+        total: Number(total)
       }
     },
 
