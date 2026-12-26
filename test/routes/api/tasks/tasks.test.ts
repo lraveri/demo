@@ -203,6 +203,26 @@ describe('Tasks api (logged user only)', () => {
       assert.strictEqual(tasks[0].status, TaskStatusEnum.OnHold)
     })
 
+    it('should preserve total when the requested page is beyond the last page', async (t) => {
+      app = await build(t)
+
+      const unfilteredRes = await app.injectWithLogin('basic@example.com', {
+        method: 'GET',
+        url: '/api/tasks',
+        query: { page: '5', limit: '1' }
+      })
+      const filteredRes = await app.injectWithLogin('basic@example.com', {
+        method: 'GET',
+        url: '/api/tasks',
+        query: { page: '5', limit: '1', author_id: userId1.toString() }
+      })
+
+      assert.strictEqual(unfilteredRes.statusCode, 200)
+      assert.deepStrictEqual(JSON.parse(unfilteredRes.payload), { tasks: [], total: 4 })
+      assert.strictEqual(filteredRes.statusCode, 200)
+      assert.deepStrictEqual(JSON.parse(filteredRes.payload), { tasks: [], total: 3 })
+    })
+
     it('should return empty array and total = 0 if no tasks', async (t) => {
       app = await build(t)
 
@@ -210,7 +230,8 @@ describe('Tasks api (logged user only)', () => {
 
       const res = await app.injectWithLogin('basic@example.com', {
         method: 'GET',
-        url: '/api/tasks'
+        url: '/api/tasks',
+        query: { page: '5', limit: '1' }
       })
 
       assert.strictEqual(res.statusCode, 200)
